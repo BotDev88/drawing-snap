@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drawing Snap</title>
+<meta name="theme-color" content="#ffcf33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drawing Snap">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light;--sun:#ffcf33;--ink:#1d1b2e;--paper:#fffdf6;--red:#ff4f3a;--blue:#2f6bff;--mute:#6b6880;--line:#e7e2d3}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0}
+button,.btn{font:700 17px/1 Nunito,system-ui,sans-serif;border:0;border-radius:16px;min-height:52px;padding:0 20px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink);background:#fff;box-shadow:inset 0 0 0 2px var(--ink)}
+button:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--ink);color:#fff;box-shadow:none}
+button.hot{background:var(--red);color:#fff;box-shadow:none}
+button:disabled{opacity:.5}
+input[type=text],input[type=url]{font:16px Nunito,system-ui,sans-serif;width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink)}
+label{font-weight:700;display:block;margin:14px 0 6px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--sun);padding:calc(14px + env(safe-area-inset-top)) 18px 14px;display:flex;align-items:center;gap:12px}
+header h1{font-size:30px;flex:1}
+header button{min-height:44px;width:44px;padding:0;border-radius:50%;background:transparent;box-shadow:inset 0 0 0 2px var(--ink)}
+main{max-width:720px;margin:0 auto;padding:0 16px 24px}
+</style>
+<header>
+  <h1>Drawing Snap</h1>
+  <button id="gear" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<main>
+
+<!-- HOME -->
+<style>
+#home .hero{background:var(--sun);margin:0 -16px;padding:8px 18px 34px;border-radius:0 0 32px 32px;text-align:center}
+#home .hero svg{width:min(260px,70%);height:auto;display:block;margin:0 auto 10px}
+#home .hero p{margin:0 0 18px;font-size:17px}
+#home .big{width:100%;min-height:72px;font-size:21px;border-radius:22px}
+#home .row{display:flex;gap:10px;margin-top:10px}
+#home .row>*{flex:1}
+#warn{background:#fff1ee;border:2px solid var(--red);border-radius:16px;padding:12px 14px;margin:18px 0 0}
+#home h2{font-size:24px;margin:28px 0 10px}
+#recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+#recent a{display:block;text-decoration:none;color:var(--ink);font-size:13px}
+#recent img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#eee;display:block;border:2px solid var(--line)}
+#recent span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.empty{color:var(--mute)}
+</style>
+<section id="home">
+  <div class="hero">
+    <svg viewBox="0 0 260 170" aria-hidden="true">
+      <rect x="40" y="18" width="180" height="134" rx="6" fill="#fff" stroke="#1d1b2e" stroke-width="4" transform="rotate(-4 130 85)"/>
+      <circle cx="96" cy="66" r="20" fill="#ff4f3a"/>
+      <g stroke="#ff4f3a" stroke-width="5" stroke-linecap="round"><path d="M96 34v-8M96 106v-8M64 66h-8M136 66h-8M73 43l-6-6M125 95l-6-6M73 89l-6 6M125 37l-6 6"/></g>
+      <path d="M58 132c20-26 40-26 60 0s40 26 60-4 22-20 30-8" fill="none" stroke="#2f6bff" stroke-width="6" stroke-linecap="round"/>
+      <path d="M150 60l14-22 14 22z" fill="#1d1b2e"/><rect x="150" y="60" width="28" height="26" fill="#1d1b2e"/>
+      <g fill="none" stroke="#1d1b2e" stroke-width="5" stroke-linecap="round"><path d="M10 10h24M10 10v24M250 10h-24M250 10v24M10 160h24M10 160v-24M250 160h-24M250 160v-24"/></g>
+    </svg>
+    <p>Snap a drawing. The edges get found and straightened, then it goes to Google Drive.</p>
+    <button class="big primary" id="snap">Take a photo</button>
+    <div class="row"><button id="pick">From gallery</button></div>
+  </div>
+  <div id="warn" hidden><b>One-time setup needed.</b> Tap the gear and paste your upload link so photos can go to Google Drive.</div>
+  <h2>Recently sent</h2>
+  <div id="recent"></div>
+  <p class="empty" id="noRecent">Nothing sent yet.</p>
+  <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+  <input type="file" id="galIn" accept="image/*" hidden>
+</section>
+
+<!-- ADJUST -->
+<style>
+#adjust h2,#result h2{font-size:26px;margin:18px 0 4px}
+.hint{color:var(--mute);margin:0 0 12px}
+#stage{position:relative;margin:0 auto;touch-action:none;user-select:none}
+#view{display:block;border-radius:6px}
+.h{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;touch-action:none}
+.h::after{content:"";position:absolute;inset:12px;border-radius:50%;background:var(--sun);border:3px solid var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.4)}
+#loupe{position:fixed;width:120px;height:120px;border-radius:50%;border:3px solid var(--ink);pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.35);background:#fff;z-index:5}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.bar .wide{grid-column:1/-1}
+</style>
+<section id="adjust" hidden>
+  <h2>Check the corners</h2>
+  <p class="hint">Drag the yellow dots onto the corners of the paper.</p>
+  <div id="stage"><canvas id="view"></canvas></div>
+  <canvas id="loupe" width="240" height="240" hidden></canvas>
+  <div class="bar">
+    <button id="reAuto">Find edges again</button>
+    <button id="full">Use whole photo</button>
+    <button id="retake">Retake</button>
+    <button class="primary" id="go">Straighten</button>
+  </div>
+</section>
+
+<!-- RESULT -->
+<style>
+#out{display:block;width:100%;height:auto;max-height:60vh;object-fit:contain;border-radius:8px;box-shadow:0 2px 14px rgba(0,0,0,.18);background:#fff}
+.tog{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-weight:700;min-height:44px}
+.tog input{width:24px;height:24px;accent-color:var(--ink)}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#chips button{min-height:40px;padding:0 14px;border-radius:20px;font-size:15px;box-shadow:inset 0 0 0 2px var(--line)}
+#chips button.on{background:var(--sun);box-shadow:inset 0 0 0 2px var(--ink)}
+.rot{display:flex;gap:10px;margin-top:12px}
+.rot button{flex:1}
+</style>
+<section id="result" hidden>
+  <h2>Looking good?</h2>
+  <canvas id="out"></canvas>
+  <div class="rot"><button id="rotL">↺ Rotate</button><button id="rotR">Rotate ↻</button></div>
+  <label class="tog"><input type="checkbox" id="enh" checked> Brighten paper and colours</label>
+  <label for="kid">Who drew it? (optional)</label>
+  <input type="text" id="kid" placeholder="Name" autocomplete="off">
+  <div id="chips"></div>
+  <label for="title">Title (optional)</label>
+  <input type="text" id="title" placeholder="e.g. Rocket to the moon" autocomplete="off">
+  <div class="bar">
+    <button id="back">Back</button>
+    <button id="save">Save to phone</button>
+    <button class="hot wide" id="send">Upload to Google Drive</button>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<style>
+#settings{position:fixed;inset:0;background:rgba(29,27,46,.55);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+#settings .card{background:var(--paper);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom))}
+#settings h2{font-size:26px}
+#settings p{color:var(--mute);margin:6px 0 0;font-size:15px}
+#testOut{min-height:24px;margin-top:10px;font-weight:700}
+</style>
+<div id="settings" hidden>
+  <div class="card">
+    <h2>Settings</h2>
+    <label for="url">Upload link (Google Apps Script web app URL)</label>
+    <input type="url" id="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+    <p>It ends in /exec. Kept only on this phone.</p>
+    <label class="tog"><input type="checkbox" id="byKid" checked> Put each child's drawings in their own folder</label>
+    <div id="testOut"></div>
+    <div class="bar">
+      <button id="test">Test link</button>
+      <button class="primary" id="saveSet">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- BUSY + TOAST -->
+<style>
+#busy{position:fixed;inset:0;background:rgba(255,253,246,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;font:700 20px "Baloo 2",sans-serif}
+#busy i{width:54px;height:54px;border-radius:50%;border:6px solid var(--sun);border-top-color:var(--ink);animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:14px 20px;border-radius:14px;font-weight:700;z-index:30;max-width:calc(100% - 32px);text-align:center}
+#toast.bad{background:var(--red)}
+</style>
+<div id="busy" hidden><i></i><span id="busyTxt">Working…</span></div>
+<div id="toast" hidden></div>
+
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+
+let src = null;      // full-res canvas of the photo
+let corners = null;  // [tl,tr,br,bl] in src pixels
+let flat = null;     // ImageData of straightened result (before enhance)
+let rot = 0;         // quarter turns
+let kid = '';
+
+/* ---------- views ---------- */
+function show(id){
+  for (const s of ['home','adjust','result']) $(s).hidden = s !== id;
+  window.scrollTo(0,0);
+  if (id === 'adjust') requestAnimationFrame(layout);
+  if (id === 'home') renderHome();
+}
+function busy(t){ $('busyTxt').textContent = t || ''; $('busy').hidden = !t; }
+let tt;
+function toast(t, bad){
+  const el = $('toast'); el.textContent = t; el.className = bad ? 'bad' : ''; el.hidden = false;
+  clearTimeout(tt); tt = setTimeout(() => el.hidden = true, bad ? 6000 : 3000);
+}
+const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+
+/* ---------- home ---------- */
+function renderHome(){
+  $('warn').hidden = !!store.get('url', '');
+  const list = store.get('recent', []);
+  $('noRecent').hidden = list.length > 0;
+  const box = $('recent'); box.textContent = '';
+  for (const r of list){
+    const a = document.createElement('a');
+    if (r.link){ a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; }
+    const img = document.createElement('img'); img.src = r.thumb; img.alt = '';
+    const sp = document.createElement('span'); sp.textContent = r.label;
+    a.append(img, sp); box.append(a);
+  }
+}
+$('snap').onclick = () => $('camIn').click();
+$('pick').onclick = () => $('galIn').click();
+for (const id of ['camIn','galIn']) $(id).onchange = e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (f) loadFile(f);
+};
+
+async function loadFile(file){
+  busy('Finding the paper…');
+  try{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const s = Math.min(1, 3200 / Math.max(w, h));
+    src = document.createElement('canvas');
+    src.width = Math.round(w * s); src.height = Math.round(h * s);
+    src.getContext('2d').drawImage(img, 0, 0, src.width, src.height);
+    URL.revokeObjectURL(url);
+    await frame();
+    corners = detect(src);
+    show('adjust');
+  }catch(err){
+    toast('Could not open that photo. Try again.', true);
+  }finally{ busy(''); }
+}
+
+/* ---------- edge detection ---------- */
+function inset(c){
+  const w = c.width, h = c.height, m = 0.04;
+  return [{x:w*m,y:h*m},{x:w*(1-m),y:h*m},{x:w*(1-m),y:h*(1-m)},{x:w*m,y:h*(1-m)}];
+}
+function detect(c){
+  const S = 480, k = S / Math.max(c.width, c.height);
+  const w = Math.max(2, Math.round(c.width * k)), h = Math.max(2, Math.round(c.height * k));
+  const sm = document.createElement('canvas'); sm.width = w; sm.height = h;
+  const cx = sm.getContext('2d'); cx.drawImage(c, 0, 0, w, h);
+  const d = cx.getImageData(0, 0, w, h).data, N = w * h;
+  // grey + "paperness": bright and low colour saturation
+  const g = new Float32Array(N);
+  for (let i = 0; i < N; i++){
+    const r = d[i*4], gg = d[i*4+1], b = d[i*4+2];
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+    g[i] = 0.299*r + 0.587*gg + 0.114*b - 0.5*(mx - mn);
+  }
+  // 5x5 box blur (separable)
+  const t = new Float32Array(N), bl = new Float32Array(N), R = 2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+    let s = 0, n = 0;
+    for (let j = -R; j <= R; j++){ const xx = x + j; if (xx >= 0 && xx < w){ s += g[y*w+xx]; n++; } }
+    t[y*w+x] = s / n;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+    let s = 0, n = 0;
+    for (let j = -R; j <= R; j++){ const yy = y + j; if (yy >= 0 && yy < h){ s += t[yy*w+x]; n++; } }
+    bl[y*w+x] = s / n;
+  }
+  // Otsu threshold
+  const hist = new Array(256).fill(0);
+  for (let i = 0; i < N; i++) hist[Math.max(0, Math.min(255, bl[i] | 0))]++;
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sB = 0, wB = 0, best = 0, th = 128;
+  for (let i = 0; i < 256; i++){
+    wB += hist[i]; if (!wB) continue;
+    const wF = N - wB; if (!wF) break;
+    sB += i * hist[i];
+    const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
+    if (v > best){ best = v; th = i; }
+  }
+  // connected bright regions, keep the biggest that is not the whole frame
+  const lab = new Int32Array(N), stack = new Int32Array(N);
+  let bestR = null, id = 0;
+  for (let i = 0; i < N; i++){
+    if (lab[i] || bl[i] <= th) continue;
+    id++;
+    let sp = 0, area = 0, edge = 0;
+    let tl = null, tr = null, br = null, blc = null;
+    let mTL = Infinity, mTR = -Infinity, mBR = -Infinity, mBL = Infinity;
+    stack[sp++] = i; lab[i] = id;
+    while (sp){
+      const p = stack[--sp], x = p % w, y = (p / w) | 0;
+      area++;
+      if (x === 0 || y === 0 || x === w-1 || y === h-1) edge++;
+      const a = x + y, b = x - y;
+      if (a < mTL){ mTL = a; tl = {x, y}; }
+      if (a > mBR){ mBR = a; br = {x, y}; }
+      if (b > mTR){ mTR = b; tr = {x, y}; }
+      if (b < mBL){ mBL = b; blc = {x, y}; }
+      if (x > 0){ const q = p-1; if (!lab[q] && bl[q] > th){ lab[q] = id; stack[sp++] = q; } }
+      if (x < w-1){ const q = p+1; if (!lab[q] && bl[q] > th){ lab[q] = id; stack[sp++] = q; } }
+      if (y > 0){ const q = p-w; if (!lab[q] && bl[q] > th){ lab[q] = id; stack[sp++] = q; } }
+      if (y < h-1){ const q = p+w; if (!lab[q] && bl[q] > th){ lab[q] = id; stack[sp++] = q; } }
+    }
+    if (area < N * 0.08 || area > N * 0.97) continue;
+    // a region hugging lots of the frame border is probably background
+    const per = 2 * (w + h);
+    const score = area * (edge > per * 0.5 ? 0.3 : 1);
+    if (!bestR || score > bestR.score) bestR = {score, pts: [tl, tr, br, blc]};
+  }
+  if (!bestR) return inset(c);
+  const q = bestR.pts.map(p => ({x: (p.x + 0.5) / k, y: (p.y + 0.5) / k}));
+  // sanity: quad must have a decent area
+  const ar = Math.abs(polyArea(q)) / (c.width * c.height);
+  return ar > 0.08 ? q : inset(c);
+}
+function polyArea(p){
+  let s = 0;
+  for (let i = 0; i < p.length; i++){ const a = p[i], b = p[(i+1) % p.length]; s += a.x*b.y - b.x*a.y; }
+  return s / 2;
+}
+
+/* ---------- adjust screen ---------- */
+let K = 1;
+const handles = [];
+function layout(){
+  if (!src || $('adjust').hidden) return;
+  const stage = $('stage'), v = $('view');
+  const maxW = $('adjust').clientWidth;
+  const maxH = Math.max(260, window.innerHeight * 0.62);
+  K = Math.min(maxW / src.width, maxH / src.height);
+  const cw = Math.round(src.width * K), ch = Math.round(src.height * K);
+  stage.style.width = cw + 'px'; stage.style.height = ch + 'px';
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  v.width = Math.round(cw * dpr); v.height = Math.round(ch * dpr);
+  v.style.width = cw + 'px'; v.style.height = ch + 'px';
+  if (!handles.length){
+    for (let i = 0; i < 4; i++){
+      const el = document.createElement('div'); el.className = 'h'; el.setAttribute('aria-label', 'Corner ' + (i+1));
+      stage.append(el); handles.push(el); bindHandle(el, i);
+    }
+  }
+  draw();
+}
+function draw(){
+  const v = $('view'), x = v.getContext('2d'), s = v.width / src.width;
+  x.setTransform(1,0,0,1,0,0);
+  x.drawImage(src, 0, 0, v.width, v.height);
+  x.setTransform(s,0,0,s,0,0);
+  // dim outside
+  x.save();
+  x.beginPath(); x.rect(0,0,src.width,src.height);
+  x.moveTo(corners[0].x, corners[0].y);
+  for (let i = 3; i >= 1; i--) x.lineTo(corners[i].x, corners[i].y);
+  x.closePath();
+  x.fillStyle = 'rgba(29,27,46,.45)'; x.fill('evenodd');
+  x.restore();
+  x.beginPath();
+  corners.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y));
+  x.closePath();
+  x.lineWidth = 3 / s; x.strokeStyle = '#ffcf33'; x.stroke();
+  corners.forEach((p, i) => { handles[i].style.left = p.x * K + 'px'; handles[i].style.top = p.y * K + 'px'; });
+}
+function bindHandle(el, i){
+  let off = null;
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    const r = $('stage').getBoundingClientRect();
+    off = {x: corners[i].x * K - (e.clientX - r.left), y: corners[i].y * K - (e.clientY - r.top)};
+    loupe(e, i);
+  });
+  el.addEventListener('pointermove', e => {
+    if (!off) return;
+    const r = $('stage').getBoundingClientRect();
+    corners[i] = {
+      x: Math.max(0, Math.min(src.width, (e.clientX - r.left + off.x) / K)),
+      y: Math.max(0, Math.min(src.height, (e.clientY - r.top + off.y) / K))
+    };
+    draw(); loupe(e, i);
+  });
+  const end = () => { off = null; $('loupe').hidden = true; };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+function loupe(e, i){
+  const L = $('loupe'), x = L.getContext('2d'), p = corners[i], z = 60;
+  L.hidden = false;
+  L.style.left = Math.max(8, Math.min(window.innerWidth - 128, e.clientX - 60)) + 'px';
+  L.style.top = Math.max(8, e.clientY - 190) + 'px';
+  x.fillStyle = '#fff'; x.fillRect(0,0,240,240);
+  const s = z / K / 2.5;
+  x.drawImage(src, p.x - s, p.y - s, s*2, s*2, 0, 0, 240, 240);
+  x.strokeStyle = '#ff4f3a'; x.lineWidth = 3;
+  x.beginPath(); x.moveTo(120,90); x.lineTo(120,150); x.moveTo(90,120); x.lineTo(150,120); x.stroke();
+}
+window.addEventListener('resize', () => requestAnimationFrame(layout));
+$('reAuto').onclick = () => { corners = detect(src); draw(); };
+$('full').onclick = () => { corners = [{x:0,y:0},{x:src.width,y:0},{x:src.width,y:src.height},{x:0,y:src.height}]; draw(); };
+$('retake').onclick = () => show('home');
+$('go').onclick = async () => {
+  busy('Straightening…'); await frame();
+  try{ flat = warp(src, corners); rot = 0; renderOut(); show('result'); }
+  catch(err){ toast('Something went wrong straightening. Try moving the corners.', true); }
+  finally{ busy(''); }
+};
+
+/* ---------- perspective warp ---------- */
+function solve(A, b){
+  const n = b.length;
+  for (let i = 0; i < n; i++){
+    let m = i; for (let r = i+1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r;
+    [A[i], A[m]] = [A[m], A[i]]; [b[i], b[m]] = [b[m], b[i]];
+    for (let r = i+1; r < n; r++){
+      const f = A[r][i] / A[i][i];
+      for (let c = i; c < n; c++) A[r][c] -= f * A[i][c];
+      b[r] -= f * b[i];
+    }
+  }
+  const x = new Array(n);
+  for (let i = n-1; i >= 0; i--){
+    let s = b[i]; for (let c = i+1; c < n; c++) s -= A[i][c] * x[c];
+    x[i] = s / A[i][i];
+  }
+  return x;
+}
+function homography(from, to){
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++){
+    const {x, y} = from[i], {x: u, y: v} = to[i];
+    A.push([x, y, 1, 0, 0, 0, -u*x, -u*y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v*x, -v*y]); b.push(v);
+  }
+  return solve(A, b);
+}
+function warp(c, q){
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  let W = Math.max(dist(q[0], q[1]), dist(q[3], q[2]));
+  let H = Math.max(dist(q[0], q[3]), dist(q[1], q[2]));
+  const cap = 3000 / Math.max(W, H);
+  if (cap < 1){ W *= cap; H *= cap; }
+  W = Math.max(10, Math.round(W)); H = Math.max(10, Math.round(H));
+  const m = homography([{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}], q);
+  const sw = c.width, sh = c.height;
+  const sd = c.getContext('2d').getImageData(0, 0, sw, sh).data;
+  const out = new ImageData(W, H), od = out.data;
+  for (let y = 0; y < H; y++){
+    for (let x = 0; x < W; x++){
+      const den = m[6]*x + m[7]*y + 1;
+      let sx = (m[0]*x + m[1]*y + m[2]) / den - 0.5;
+      let sy = (m[3]*x + m[4]*y + m[5]) / den - 0.5;
+      if (sx < 0) sx = 0; if (sy < 0) sy = 0;
+      if (sx > sw - 1.001) sx = sw - 1.001; if (sy > sh - 1.001) sy = sh - 1.001;
+      const x0 = sx | 0, y0 = sy | 0, fx = sx - x0, fy = sy - y0;
+      const i00 = (y0*sw + x0) * 4, i10 = i00 + 4, i01 = i00 + sw*4, i11 = i01 + 4;
+      const o = (y*W + x) * 4;
+      for (let ch = 0; ch < 3; ch++){
+        const top = sd[i00+ch] + (sd[i10+ch] - sd[i00+ch]) * fx;
+        const bot = sd[i01+ch] + (sd[i11+ch] - sd[i01+ch]) * fx;
+        od[o+ch] = top + (bot - top) * fy;
+      }
+      od[o+3] = 255;
+    }
+  }
+  return out;
+}
+
+/* ---------- result ---------- */
+function enhance(img){
+  const d = img.data, n = d.length / 4;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < n; i++) hist[(d[i*4]*0.299 + d[i*4+1]*0.587 + d[i*4+2]*0.114) | 0]++;
+  let lo = 0, hi = 255, acc = 0;
+  for (let i = 0; i < 256; i++){ acc += hist[i]; if (acc > n * 0.01){ lo = i; break; } }
+  acc = 0;
+  for (let i = 255; i >= 0; i--){ acc += hist[i]; if (acc > n * 0.08){ hi = i; break; } }
+  if (hi - lo < 40) return img;
+  const out = new ImageData(img.width, img.height), od = out.data, sc = 255 / (hi - lo);
+  for (let i = 0; i < d.length; i += 4){
+    for (let c = 0; c < 3; c++){
+      let v = (d[i+c] - lo) * sc;
+      od[i+c] = v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+    // gentle saturation boost
+    const r = od[i], g = od[i+1], b = od[i+2], l = 0.299*r + 0.587*g + 0.114*b;
+    od[i]   = Math.max(0, Math.min(255, l + (r - l) * 1.15));
+    od[i+1] = Math.max(0, Math.min(255, l + (g - l) * 1.15));
+    od[i+2] = Math.max(0, Math.min(255, l + (b - l) * 1.15));
+    od[i+3] = 255;
+  }
+  return out;
+}
+function renderOut(){
+  const img = $('enh').checked ? enhance(flat) : flat;
+  const tmp = document.createElement('canvas'); tmp.width = img.width; tmp.height = img.height;
+  tmp.getContext('2d').putImageData(img, 0, 0);
+  const o = $('out'), x = o.getContext('2d'), r = ((rot % 4) + 4) % 4;
+  o.width = r % 2 ? img.height : img.width;
+  o.height = r % 2 ? img.width : img.height;
+  x.save();
+  x.translate(o.width / 2, o.height / 2);
+  x.rotate(r * Math.PI / 2);
+  x.drawImage(tmp, -img.width / 2, -img.height / 2);
+  x.restore();
+  renderChips();
+}
+$('enh').onchange = renderOut;
+$('rotL').onclick = () => { rot--; renderOut(); };
+$('rotR').onclick = () => { rot++; renderOut(); };
+$('back').onclick = () => show('adjust');
+
+function renderChips(){
+  const names = store.get('kids', []), box = $('chips');
+  box.textContent = '';
+  for (const n of names){
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = n;
+    if ($('kid').value.trim() === n) b.className = 'on';
+    b.onclick = () => { $('kid').value = $('kid').value.trim() === n ? '' : n; renderChips(); };
+    box.append(b);
+  }
+}
+$('kid').oninput = renderChips;
+
+const pad = n => String(n).padStart(2, '0');
+function fileName(){
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+  const clean = s => s.trim().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').slice(0, 50);
+  const parts = [clean($('kid').value), clean($('title').value), stamp].filter(Boolean);
+  return parts.join(' - ') + '.jpg';
+}
+const toBlob = c => new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+const toB64 = blob => new Promise((res, rej) => {
+  const fr = new FileReader();
+  fr.onload = () => res(String(fr.result).split(',')[1]);
+  fr.onerror = rej; fr.readAsDataURL(blob);
+});
+function thumb(){
+  const o = $('out'), s = 160 / Math.max(o.width, o.height);
+  const t = document.createElement('canvas'); t.width = Math.round(o.width * s); t.height = Math.round(o.height * s);
+  t.getContext('2d').drawImage(o, 0, 0, t.width, t.height);
+  return t.toDataURL('image/jpeg', 0.7);
+}
+
+$('save').onclick = async () => {
+  const blob = await toBlob($('out'));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = fileName();
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+
+$('send').onclick = async () => {
+  const url = store.get('url', '');
+  if (!url){ openSettings(); toast('Paste your upload link first.', true); return; }
+  const name = fileName(), child = $('kid').value.trim();
+  busy('Uploading to Drive…');
+  try{
+    const blob = await toBlob($('out'));
+    const data = await toB64(blob);
+    const res = await fetch(url, {
+      method: 'POST',
+      body: JSON.stringify({name, mime: 'image/jpeg', data, child: store.get('byKid', true) ? child : ''})
+    });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'Upload failed');
+    if (child){
+      const names = store.get('kids', []).filter(n => n !== child);
+      names.unshift(child); store.set('kids', names.slice(0, 8));
+    }
+    const rec = store.get('recent', []);
+    rec.unshift({thumb: thumb(), label: child || name.replace('.jpg',''), link: j.url || ''});
+    store.set('recent', rec.slice(0, 12));
+    $('title').value = '';
+    busy('');
+    toast('Sent to Google Drive ✓');
+    show('home');
+  }catch(err){
+    busy('');
+    toast('Upload didn\u2019t go through: ' + (err.message || 'check your signal') + '. Tap Upload to try again.', true);
+  }
+};
+
+/* ---------- settings ---------- */
+function openSettings(){
+  $('url').value = store.get('url', '');
+  $('byKid').checked = store.get('byKid', true);
+  $('testOut').textContent = '';
+  $('settings').hidden = false;
+}
+$('gear').onclick = openSettings;
+$('settings').onclick = e => { if (e.target.id === 'settings') $('settings').hidden = true; };
+$('saveSet').onclick = () => {
+  store.set('url', $('url').value.trim());
+  store.set('byKid', $('byKid').checked);
+  $('settings').hidden = true; renderHome(); toast('Saved');
+};
+$('test').onclick = async () => {
+  const u = $('url').value.trim(), out = $('testOut');
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){ out.textContent = 'That doesn\u2019t look like an Apps Script link.'; out.style.color = 'var(--red)'; return; }
+  out.textContent = 'Checking…'; out.style.color = '';
+  try{
+    const j = await (await fetch(u)).json();
+    if (!j.ok) throw new Error(j.error);
+    out.textContent = '✓ Connected to folder "' + j.folder + '"'; out.style.color = '#1a8a4a';
+  }catch(err){
+    out.textContent = '✗ Couldn\u2019t connect. Check the link and that access is set to "Anyone".'; out.style.color = 'var(--red)';
+  }
+};
+
+renderHome();
+}
+</script>
+</body>
+</html>
