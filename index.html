@@ -60,6 +60,11 @@ main{max-width:720px;margin:0 auto;padding:0 16px 24px}
 #recent img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#eee;display:block;border:2px solid var(--line)}
 #recent span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 .empty{color:var(--mute)}
+#batch{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-bottom:14px}
+#batch div{position:relative;font-size:13px}
+#batch img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block;border:3px solid var(--sun)}
+#batch span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+#batch button{position:absolute;top:-8px;right:-8px;min-height:36px;width:36px;padding:0;border-radius:50%;background:var(--ink);color:#fff;box-shadow:none;font-size:18px}
 </style>
 <section id="home">
   <div class="hero">
@@ -73,14 +78,19 @@ main{max-width:720px;margin:0 auto;padding:0 16px 24px}
     </svg>
     <p>Snap a drawing. The edges get found and straightened, then it goes to Google Drive.</p>
     <button class="big primary" id="snap">Take a photo</button>
-    <div class="row"><button id="pick">From gallery</button></div>
+    <div class="row"><button id="pick">From gallery (pick several)</button></div>
   </div>
   <div id="warn" hidden><b>One-time setup needed.</b> Tap the gear and paste your upload link so photos can go to Google Drive.</div>
+  <div id="batchBox" hidden>
+    <h2 id="batchH">Ready to upload</h2>
+    <div id="batch"></div>
+    <button class="big hot" id="upAll">Upload all</button>
+  </div>
   <h2>Recently sent</h2>
   <div id="recent"></div>
   <p class="empty" id="noRecent">Nothing sent yet.</p>
   <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
-  <input type="file" id="galIn" accept="image/*" hidden>
+  <input type="file" id="galIn" accept="image/*" multiple hidden>
 </section>
 
 <!-- ADJUST -->
@@ -132,6 +142,7 @@ main{max-width:720px;margin:0 auto;padding:0 16px 24px}
   <div class="bar">
     <button id="back">Back</button>
     <button id="save">Save to phone</button>
+    <button class="primary wide" id="addNext">Add &amp; take another</button>
     <button class="hot wide" id="send">Upload to Google Drive</button>
   </div>
 </section>
@@ -203,6 +214,7 @@ const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0
 
 /* ---------- home ---------- */
 function renderHome(){
+  renderBatch();
   $('warn').hidden = !!store.get('url', '');
   const list = store.get('recent', []);
   $('noRecent').hidden = list.length > 0;
@@ -217,11 +229,109 @@ function renderHome(){
 }
 $('snap').onclick = () => $('camIn').click();
 $('pick').onclick = () => $('galIn').click();
-for (const id of ['camIn','galIn']) $(id).onchange = e => {
+let pending = [];   // gallery files still to go through
+$('camIn').onchange = e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
-  if (f) loadFile(f);
+  if (f){ pending = []; loadFile(f); }
 };
+$('galIn').onchange = e => {
+  const fs = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (fs.length){ pending = fs.slice(1); loadFile(fs[0]); }
+};
+
+/* ---------- batch (kept in IndexedDB so a reload doesn't lose it) ---------- */
+let batch = [];
+const idb = (() => {
+  let dbp;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('drawsnap', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('batch', {keyPath: 'id'});
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const tx = async (mode, fn) => {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const t = db.transaction('batch', mode), q = fn(t.objectStore('batch'));
+      t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error);
+    });
+  };
+  const safe = p => p.catch(() => null);
+  return {
+    all: () => safe(tx('readonly', s => s.getAll())),
+    put: v => safe(tx('readwrite', s => s.put(v))),
+    del: id => safe(tx('readwrite', s => s.delete(id)))
+  };
+})();
+function renderBatch(){
+  $('batchBox').hidden = !batch.length;
+  $('batchH').textContent = `Ready to upload (${batch.length})`;
+  $('upAll').textContent = batch.length === 1 ? 'Upload 1 drawing' : `Upload all ${batch.length} drawings`;
+  const box = $('batch'); box.textContent = '';
+  for (const it of batch){
+    const d = document.createElement('div');
+    const img = document.createElement('img'); img.src = it.thumb; img.alt = '';
+    const sp = document.createElement('span'); sp.textContent = it.child || 'Drawing';
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove');
+    x.onclick = () => removeConfirm(it, x);
+    d.append(img, sp, x); box.append(d);
+  }
+}
+function removeConfirm(it, btn){
+  if (btn.dataset.sure){ batch = batch.filter(b => b !== it); idb.del(it.id); renderBatch(); return; }
+  btn.dataset.sure = '1'; btn.textContent = '?'; btn.style.background = 'var(--red)';
+  toast('Tap again to remove that drawing');
+  setTimeout(() => { if (btn.isConnected){ delete btn.dataset.sure; btn.textContent = '×'; btn.style.background = ''; } }, 3000);
+}
+async function addToBatch(){
+  const child = $('kid').value.trim();
+  const item = {
+    id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+    name: fileName(), child, thumb: thumb(),
+    blob: await toBlob($('out'))
+  };
+  batch.push(item);
+  await idb.put(item);
+  if (child){
+    const names = store.get('kids', []).filter(n => n !== child);
+    names.unshift(child); store.set('kids', names.slice(0, 8));
+  }
+  $('title').value = '';
+  renderBatch();
+}
+async function uploadAll(){
+  const url = store.get('url', '');
+  if (!url){ openSettings(); toast('Paste your upload link first, then tap Upload all.', true); return; }
+  const total = batch.length; let done = 0;
+  for (const it of batch.slice()){
+    busy(`Uploading ${done + 1} of ${total}…`);
+    try{
+      const data = await toB64(it.blob);
+      const res = await fetch(url, {
+        method: 'POST',
+        body: JSON.stringify({name: it.name, mime: 'image/jpeg', data, child: store.get('byKid', true) ? it.child : ''})
+      });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || 'Upload failed');
+      batch = batch.filter(b => b !== it); await idb.del(it.id);
+      const rec = store.get('recent', []);
+      rec.unshift({thumb: it.thumb, label: it.child || it.name.replace('.jpg',''), link: j.url || ''});
+      store.set('recent', rec.slice(0, 12));
+      done++;
+    }catch(err){
+      busy(''); renderHome();
+      toast(`${done} sent. The rest didn\u2019t go through (${err.message || 'check your signal'}). Tap Upload all to retry.`, true);
+      return;
+    }
+  }
+  busy(''); renderHome();
+  toast(done === 1 ? 'Sent to Google Drive ✓' : `All ${done} sent to Google Drive ✓`);
+}
+$('upAll').onclick = uploadAll;
+idb.all().then(list => {
+  if (list && list.length){ batch = list.sort((a, b) => a.id < b.id ? -1 : 1); renderBatch(); }
+});
 
 async function loadFile(file){
   busy('Finding the paper…');
@@ -404,10 +514,10 @@ function loupe(e, i){
 window.addEventListener('resize', () => requestAnimationFrame(layout));
 $('reAuto').onclick = () => { corners = detect(src); draw(); };
 $('full').onclick = () => { corners = [{x:0,y:0},{x:src.width,y:0},{x:src.width,y:src.height},{x:0,y:src.height}]; draw(); };
-$('retake').onclick = () => show('home');
+$('retake').onclick = () => { if (pending.length) loadFile(pending.shift()); else show('home'); };
 $('go').onclick = async () => {
   busy('Straightening…'); await frame();
-  try{ flat = warp(src, corners); rot = 0; renderOut(); show('result'); }
+  try{ flat = warp(src, corners); rot = 0; renderOut(); resultLabels(); show('result'); }
   catch(err){ toast('Something went wrong straightening. Try moving the corners.', true); }
   finally{ busy(''); }
 };
@@ -558,35 +668,33 @@ $('save').onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 
+function resultLabels(){
+  $('addNext').textContent = pending.length
+    ? `Add & next photo (${pending.length} more)`
+    : 'Add & take another';
+  const n = batch.length + 1;
+  $('send').textContent = pending.length
+    ? 'Add & upload now'
+    : (n === 1 ? 'Upload to Google Drive' : `Add & upload all ${n}`);
+}
+$('addNext').onclick = async () => {
+  // open the camera first, while the tap still counts, then save in the background
+  const cam = !pending.length;
+  if (cam) $('camIn').click();
+  busy('Adding…');
+  try{ await addToBatch(); }
+  catch(err){ toast('Couldn\u2019t add that one. Try again.', true); busy(''); return; }
+  busy('');
+  if (pending.length) loadFile(pending.shift());
+  else { show('home'); toast(`Added. ${batch.length} ready to upload.`); }
+};
 $('send').onclick = async () => {
-  const url = store.get('url', '');
-  if (!url){ openSettings(); toast('Paste your upload link first.', true); return; }
-  const name = fileName(), child = $('kid').value.trim();
-  busy('Uploading to Drive…');
-  try{
-    const blob = await toBlob($('out'));
-    const data = await toB64(blob);
-    const res = await fetch(url, {
-      method: 'POST',
-      body: JSON.stringify({name, mime: 'image/jpeg', data, child: store.get('byKid', true) ? child : ''})
-    });
-    const j = await res.json();
-    if (!j.ok) throw new Error(j.error || 'Upload failed');
-    if (child){
-      const names = store.get('kids', []).filter(n => n !== child);
-      names.unshift(child); store.set('kids', names.slice(0, 8));
-    }
-    const rec = store.get('recent', []);
-    rec.unshift({thumb: thumb(), label: child || name.replace('.jpg',''), link: j.url || ''});
-    store.set('recent', rec.slice(0, 12));
-    $('title').value = '';
-    busy('');
-    toast('Sent to Google Drive ✓');
-    show('home');
-  }catch(err){
-    busy('');
-    toast('Upload didn\u2019t go through: ' + (err.message || 'check your signal') + '. Tap Upload to try again.', true);
-  }
+  busy('Adding…');
+  try{ await addToBatch(); }
+  catch(err){ busy(''); toast('Couldn\u2019t add that one. Try again.', true); return; }
+  pending = [];
+  busy(''); show('home');
+  uploadAll();
 };
 
 /* ---------- settings ---------- */
